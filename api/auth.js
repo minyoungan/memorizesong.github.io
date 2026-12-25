@@ -40,6 +40,18 @@ const actions = {
     await endSession(request);
     return json({}, { headers: { 'Set-Cookie': clearedCookie } });
   },
+  async password(request, body) {
+    const user = await requireUser(request);
+    await rateLimit('password', user.id, 10, 900);
+    const { password } = credentials({ email: user.email, password: body.password });
+    const { password: next } = credentials({ email: user.email, password: body.newPassword });
+    if (next.length < 8) throw new HttpError(400, 'Use at least 8 characters for your new password.');
+    if (!await verifyPassword(password, user.password_hash)) throw new HttpError(403, 'Wrong current password.');
+    await db().query('UPDATE users SET password_hash = $2 WHERE id = $1', [user.id, await hashPassword(next)]);
+    // Sign every device out, then keep this one signed in.
+    await db().query('DELETE FROM sessions WHERE user_id = $1', [user.id]);
+    return json({ email: user.email }, { headers: { 'Set-Cookie': await createSession(user.id) } });
+  },
   async delete(request, body) {
     const user = await requireUser(request);
     await rateLimit('delete', user.id, 10, 900);

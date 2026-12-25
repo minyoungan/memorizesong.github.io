@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env scripts/dev.js",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
     "vercel-build": "node scripts/migrate.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node --test test/e2e.js"
   },
   "dependencies": {
     "pg": "^8.23.1"

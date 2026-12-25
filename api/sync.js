@@ -1,20 +1,10 @@
 import { requireUser } from '../lib/auth.js';
 import { transaction } from '../lib/db.js';
 import { handler, HttpError, json, readJson } from '../lib/http.js';
+import { validReview, validSong } from '../public/validate.js';
 
 const MAX_SONGS = 200;
 const MAX_REVIEWS = 2000;
-
-const str = (v, max) => typeof v === 'string' && v.length <= max && !v.includes('\0');
-const time = (v) => Number.isSafeInteger(v) && v >= 0;
-const KEY = /^(genius|lrclib):\d{1,12}$|^custom:[\w-]{1,64}$/;
-const LANG = /^[a-z]{2}(-[A-Z]{2})?$|^auto$/;
-
-const validSong = (s) => s && str(s.key, 80) && KEY.test(s.key) && str(s.title, 300) && str(s.artist, 300)
-  && (s.lyrics === null || (s.key.startsWith('custom:') && str(s.lyrics, 20000)))
-  && LANG.test(s.source) && LANG.test(s.target) && typeof s.deleted === 'boolean' && time(s.updatedAt);
-const validReview = (r) => r && str(r.songKey, 80) && KEY.test(r.songKey) && /^[0-9a-f]{14}$/.test(r.lineKey)
-  && Number.isInteger(r.level) && r.level >= 0 && r.level <= 100 && time(r.nextReview) && time(r.updatedAt);
 
 // ON CONFLICT cannot touch the same row twice in one statement, so keep only the newest of each.
 function newest(items, keyOf) {

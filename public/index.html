@@ -23,14 +23,25 @@
 
   <main>
     <section id="home-view">
-      <div class="home-actions"><button class="link" id="paste-btn">Paste your own lyrics</button></div>
+      <div class="home-actions">
+        <button class="link" id="paste-btn">Paste your own lyrics</button>
+        <a class="btn" id="review-link" href="#review" hidden></a>
+      </div>
+      <p class="signup-note" id="signup-note" hidden>Your songs are only saved in this browser. <button class="link" id="signup-btn">Create a free account</button> to keep them on every device.</p>
       <h2 id="library-title" hidden>Your songs</h2>
       <ul id="library" class="library"></ul>
+      <div class="home-actions backup">
+        <button class="link" id="backup-btn">Download backup</button>
+        <button class="link" id="restore-btn">Restore backup</button>
+        <input type="file" id="restore-file" accept=".json,application/json" aria-label="Backup file" hidden>
+        <p id="backup-status" role="status"></p>
+      </div>
     </section>
 
     <section id="song-view" hidden>
       <h2 id="song-title"></h2>
       <p id="song-artist" class="muted"></p>
+      <button class="link" id="edit-btn">Edit lyrics</button>
       <div class="langs">
         <label>Lyrics in <select id="source-lang"></select></label>
         <label>Translate to <select id="target-lang"></select></label>
@@ -43,23 +54,28 @@
       <button id="retry-btn" class="btn" hidden>Try again</button>
 
       <div id="study-view"><div id="lyrics-list"></div></div>
+    </section>
 
-      <div id="quiz-view" hidden>
-        <form class="quiz-card" id="quiz-form">
-          <div class="quiz-prompt" id="quiz-prompt"></div>
-          <div class="quiz-hint" id="quiz-hint"></div>
-          <input type="text" id="quiz-answer" class="quiz-input" placeholder="Type missing word" aria-label="Missing word" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-          <button id="quiz-action" class="btn"></button>
-          <div class="feedback-msg" id="feedback" role="status"></div>
-        </form>
-        <div class="stats-bar" id="stats"></div>
-      </div>
+    <section id="quiz-view" hidden>
+      <h2 id="review-title" hidden>Review</h2>
+      <p id="review-status" class="status" role="status"></p>
+      <form class="quiz-card" id="quiz-form">
+        <div class="quiz-song" id="quiz-song"></div>
+        <div class="quiz-prev" id="quiz-prev"></div>
+        <div class="quiz-prompt" id="quiz-prompt"></div>
+        <div class="quiz-hint" id="quiz-hint"></div>
+        <input type="text" id="quiz-answer" class="quiz-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button id="quiz-action" class="btn"></button>
+        <button type="button" id="quiz-clue" class="link">Hint</button>
+        <div class="feedback-msg" id="feedback" role="status"></div>
+      </form>
+      <div class="stats-bar" id="stats"></div>
     </section>
   </main>
 
   <dialog id="paste-dialog">
     <form id="paste-form">
-      <h2>Paste your own lyrics</h2>
+      <h2 id="paste-title"></h2>
       <label>Title <input type="text" name="title" required maxlength="200"></label>
       <label>Artist (optional) <input type="text" name="artist" maxlength="200"></label>
       <label>Lyrics, one line per row <textarea name="lyrics" required rows="10" maxlength="20000"></textarea></label>
@@ -73,7 +89,8 @@
       <h2 id="auth-title"></h2>
       <p class="muted" id="auth-note"></p>
       <label id="auth-email">Email <input type="email" name="email" autocomplete="email" maxlength="254"></label>
-      <label>Password <input type="password" name="password" required maxlength="200"></label>
+      <label><span id="auth-password-label"></span> <input type="password" name="password" required maxlength="200"></label>
+      <label id="auth-new">New password <input type="password" name="newPassword" autocomplete="new-password" maxlength="200"></label>
       <p class="form-error" role="alert"></p>
       <div class="dialog-actions"><button type="button" class="link" data-close>Cancel</button><button class="btn" id="auth-submit"></button></div>
       <button type="button" class="link" id="auth-switch"></button>

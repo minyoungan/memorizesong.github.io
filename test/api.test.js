@@ -45,6 +45,22 @@ test('account lifecycle', opts, async () => {
   assert.equal((await me(second)).email, null);
 });
 
+test('changing the password signs out other devices', opts, async () => {
+  const email = 'pw@example.com';
+  const here = await signup(email);
+  const other = (await post('auth', { action: 'login', email, password: 'password1' })).cookie;
+  const change = (o) => post('auth', { action: 'password', password: 'password1', newPassword: 'password2', ...o }, here);
+  assert.equal((await post('auth', { action: 'password', password: 'password1', newPassword: 'password2' })).status, 401);
+  assert.equal((await change({ password: 'wrong' })).status, 403);
+  assert.equal((await change({ newPassword: 'short' })).status, 400);
+  assert.equal((await change({ newPassword: undefined })).status, 400);
+  const { status, cookie } = await change({});
+  assert.equal(status, 200);
+  assert.deepEqual([(await post('sync', {}, other)).status, (await post('sync', {}, here)).status, (await post('sync', {}, cookie)).status], [401, 401, 200]);
+  assert.equal((await post('auth', { action: 'login', email, password: 'password1' })).status, 401);
+  assert.equal((await post('auth', { action: 'login', email, password: 'password2' })).status, 200);
+});
+
 test('sync: newest change wins, users are isolated, removal clears progress', opts, async () => {
   const a = await signup('a@example.com');
   const b = await signup('b@example.com');
@@ -61,7 +77,7 @@ test('sync: clamps future clocks and rejects bad data', opts, async () => {
   const c = await signup('c@example.com');
   const r = await post('sync', { songs: [song({ updatedAt: Date.now() + 1e10 })] }, c);
   assert.ok(r.body.songs[0].updatedAt <= Date.now());
-  for (const bad of [{ songs: [song({ key: 'x' })] }, { songs: [song({ lyrics: 'not custom' })] }, { songs: [null] }, { reviews: [review({ level: -1 })] }, { reviews: 'x' }]) {
+  for (const bad of [{ songs: [song({ key: 'x' })] }, { songs: [song({ lyrics: 'not custom' })] }, { songs: [null] }, { songs: [song({ target: 'auto' })] }, { reviews: [review({ lineKey: ['0123456789abcd'] })] }, { reviews: [review({ level: -1 })] }, { reviews: 'x' }]) {
     assert.equal((await post('sync', bad, c)).status, 400);
   }
 });

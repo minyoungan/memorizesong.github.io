@@ -2,7 +2,7 @@
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
-// Wait after reaching each level. A miss goes back to level 0 and returns in a few seconds.
+// Wait after reaching each level. The first entry is the short pause after a miss.
 const INTERVALS = [5_000, MIN, 10 * MIN, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY, 90 * DAY];
 export const MASTERED = 4;
 
@@ -27,15 +27,17 @@ export function lineKey(text) {
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
 export const words = (text) => [...segmenter.segment(text)].filter((s) => s.isWordLike && normalize(s.segment));
 
+// `prev` is the line sung just before, used as the cue when recalling a line.
 export function parseLyrics(text) {
   return text.split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !/^\[.*\]$/.test(l) && normalize(l))
-    .map((l) => ({ key: lineKey(l), text: l, quizzable: words(l).length >= 3 }));
+    .map((l, i, all) => ({ key: lineKey(l), text: l, prev: all[i - 1] || '', quizzable: words(l).length >= 3 }));
 }
 
 export function uniqueCards(lines) {
-  return [...new Map(lines.filter((l) => l.quizzable).map((l) => [l.key, l])).values()];
+  const seen = new Set();
+  return lines.filter((l) => l.quizzable && !seen.has(l.key) && seen.add(l.key));
 }
 
 export function detectLanguage(text) {
@@ -46,34 +48,64 @@ export function detectLanguage(text) {
   return 'en';
 }
 
-export function makeCloze(text, random = Math.random) {
+// Questions get harder as a line is learned: one word, then the second half, then all of it.
+export function makeQuestion(text, level, random = Math.random) {
   const all = words(text);
-  const long = all.filter((w) => normalize(w.segment).length > 3);
-  const pool = long.length ? long : all;
-  const pick = pool[Math.floor(random() * pool.length)];
-  return { before: text.slice(0, pick.index), answer: pick.segment, after: text.slice(pick.index + pick.segment.length) };
+  let first, last, kind;
+  if (level < 2) {
+    const long = all.filter((w) => normalize(w.segment).length > 3);
+    const pool = long.length ? long : all;
+    first = last = pool[Math.floor(random() * pool.length)];
+    kind = 'word';
+  } else {
+    first = all[level < MASTERED ? Math.floor(all.length / 2) : 0];
+    last = all.at(-1);
+    kind = level < MASTERED ? 'phrase' : 'line';
+  }
+  const end = last.index + last.segment.length;
+  return { kind, before: text.slice(0, first.index), answer: text.slice(first.index, end), after: text.slice(end) };
 }
 
-export const isCorrect = (given, answer) => normalize(given) === normalize(answer);
+export const firstLetters = (answer) => words(answer).map((w) => `${[...w.segment][0]}…`).join(' ');
 
-export function grade(level, correct, now) {
-  const next = correct ? level + 1 : 0;
-  return { level: next, nextReview: now + INTERVALS[Math.min(next, INTERVALS.length - 1)] };
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+    row = next;
+  }
+  return row[b.length];
 }
 
+// Ignores case, accents, spacing and punctuation, and forgives one typo per 8 characters.
+export function isCorrect(given, answer) {
+  const [a, b] = [[...normalize(given)], [...normalize(answer)]];
+  const allowed = Math.floor(b.length / 8);
+  return a.length > 0 && Math.abs(a.length - b.length) <= allowed && editDistance(a, b) <= allowed;
+}
+
+// outcome: 'correct' moves up, 'hint' (right with help) slips one level, 'wrong' slips two and returns at once.
+export function grade(level, outcome, now) {
+  const next = outcome === 'correct' ? level + 1 : Math.max(0, level - (outcome === 'hint' ? 1 : 2));
+  const wait = outcome === 'wrong' ? 0 : Math.max(1, Math.min(next, INTERVALS.length - 1));
+  return { level: next, nextReview: now + INTERVALS[wait] };
+}
+
+// In the functions below, reviewOf(card) returns the saved review, or undefined for a new line.
 const due = (r, now) => !r || r.nextReview <= now;
 
 // Started lines come before new ones, longest overdue first, then song order.
-export function nextCard(cards, reviews, now) {
-  return cards.filter((c) => due(reviews[c.key], now))
-    .sort((a, b) => (reviews[a.key]?.nextReview ?? Infinity) - (reviews[b.key]?.nextReview ?? Infinity) || 0)[0] || null;
+export function nextCard(cards, reviewOf, now) {
+  const at = (c) => reviewOf(c)?.nextReview ?? Number.MAX_SAFE_INTEGER;
+  return cards.filter((c) => due(reviewOf(c), now)).sort((a, b) => at(a) - at(b))[0] || null;
 }
 
-export function stats(cards, reviews, now) {
-  const seen = cards.map((c) => reviews[c.key]).filter(Boolean);
+export function stats(cards, reviewOf, now) {
+  const seen = cards.map(reviewOf).filter(Boolean);
   return {
     total: cards.length,
-    due: cards.filter((c) => due(reviews[c.key], now)).length,
+    due: cards.filter((c) => due(reviewOf(c), now)).length,
     learned: seen.filter((r) => r.level > 0).length,
     mastered: seen.filter((r) => r.level >= MASTERED).length,
     nextAt: seen.length ? Math.min(...seen.map((r) => r.nextReview)) : null,

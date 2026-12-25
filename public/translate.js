@@ -3,10 +3,16 @@
 
 const decode = (s) => new DOMParser().parseFromString(s, 'text/html').documentElement.textContent;
 
+const cacheKeyOf = (songKey, source, target) => `tr:${songKey}:${source}:${target}`;
+
+// Returns { lineKey: text } for whatever has been translated on this device.
+export function cachedTranslations(songKey, source, target) {
+  try { return JSON.parse(localStorage.getItem(cacheKeyOf(songKey, source, target))) || {}; } catch { return {}; }
+}
+
 export async function translateSong({ songKey, lines, source, target, onLine, onLimit, signal }) {
-  const cacheKey = `tr:${songKey}:${source}:${target}`;
-  let cache = {};
-  try { cache = JSON.parse(localStorage.getItem(cacheKey)) || {}; } catch { /* start fresh */ }
+  const cacheKey = cacheKeyOf(songKey, source, target);
+  const cache = cachedTranslations(songKey, source, target);
   const todo = new Map();
   for (const l of lines) {
     if (cache[l.key]) onLine(l.key, cache[l.key]);
