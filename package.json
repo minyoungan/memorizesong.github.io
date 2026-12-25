@@ -1,0 +1,18 @@
+{
+  "name": "lyric-memorizer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env scripts/dev.js",
+    "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+    "vercel-build": "node scripts/migrate.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}
