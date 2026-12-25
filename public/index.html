@@ -89,12 +89,22 @@
       <h2 id="auth-title"></h2>
       <p class="muted" id="auth-note"></p>
       <label id="auth-email">Email <input type="email" name="email" autocomplete="email" maxlength="254"></label>
-      <label><span id="auth-password-label"></span> <input type="password" name="password" required maxlength="200"></label>
+      <label id="auth-password"><span id="auth-password-label"></span> <input type="password" name="password" maxlength="200"></label>
+      <label id="auth-code">Recovery code <input type="text" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100"></label>
       <label id="auth-new">New password <input type="password" name="newPassword" autocomplete="new-password" maxlength="200"></label>
+      <label class="check"><input type="checkbox" id="auth-show"> Show password</label>
       <p class="form-error" role="alert"></p>
       <div class="dialog-actions"><button type="button" class="link" data-close>Cancel</button><button class="btn" id="auth-submit"></button></div>
       <button type="button" class="link" id="auth-switch"></button>
+      <button type="button" class="link" id="auth-forgot">Forgot your password?</button>
     </form>
+  </dialog>
+
+  <dialog id="code-dialog">
+    <h2>Save your recovery code</h2>
+    <p>If you forget your password, this code is the <strong>only way</strong> to get back in. Keep it somewhere safe. It won't be shown again.</p>
+    <p class="code" id="recovery-code"></p>
+    <div class="dialog-actions"><button type="button" class="link" id="copy-code">Copy</button><button type="button" class="btn" data-close>I've saved it</button></div>
   </dialog>
 </body>
 </html>

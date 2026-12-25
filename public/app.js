@@ -419,12 +419,22 @@ $('restore-file').addEventListener('change', async (e) => {
 let account = { accounts: false, email: null };
 let authMode;
 
+// `fields` are the inputs each form shows; everything shown is required.
 const AUTH = {
-  login: { title: 'Sign in', note: 'Pick up your songs and progress on any device.', submit: 'Sign in', switch: 'New here? Create an account' },
-  signup: { title: 'Create an account', note: 'Your songs and progress on this device will be saved to it. Use at least 8 characters for the password.', submit: 'Create account', switch: 'Already have an account? Sign in' },
-  password: { title: 'Change password', note: 'This signs you out on your other devices.', submit: 'Change password', switch: '' },
-  delete: { title: 'Delete account', note: 'This permanently deletes your account, songs and progress. Enter your password to confirm.', submit: 'Delete account', switch: '' },
+  login: { title: 'Sign in', note: 'Pick up your songs and progress on any device.', submit: 'Sign in', fields: ['email', 'password'], switch: 'New here? Create an account' },
+  signup: { title: 'Create an account', note: 'Your songs and progress on this device will be saved to it. Use at least 8 characters for the password.', submit: 'Create account', fields: ['email', 'password'], switch: 'Already have an account? Sign in' },
+  recover: { title: 'Reset your password', note: 'Use the recovery code you saved when you signed up. This signs you out on your other devices.', submit: 'Reset password', fields: ['email', 'code', 'newPassword'], switch: 'Back to sign in' },
+  password: { title: 'Change password', note: 'This signs you out on your other devices.', submit: 'Change password', fields: ['password', 'newPassword'] },
+  newcode: { title: 'New recovery code', note: 'Your old code will stop working. Enter your password to confirm.', submit: 'Get new code', fields: ['password'] },
+  delete: { title: 'Delete account', note: 'This permanently deletes your account, songs and progress. Enter your password to confirm.', submit: 'Delete account', fields: ['password'] },
 };
+const AUTH_LABELS = { email: 'auth-email', password: 'auth-password', code: 'auth-code', newPassword: 'auth-new' };
+
+function showPasswords(show) {
+  $('auth-show').checked = show;
+  for (const name of ['password', 'newPassword']) $('auth-form').elements[name].type = show ? 'text' : 'password';
+}
+$('auth-show').addEventListener('change', (e) => showPasswords(e.target.checked));
 
 function openAuth(mode) {
   authMode = mode;
@@ -432,23 +442,40 @@ function openAuth(mode) {
   $('auth-title').textContent = text.title;
   $('auth-note').textContent = text.note;
   $('auth-submit').textContent = text.submit;
-  $('auth-switch').textContent = text.switch;
+  $('auth-switch').textContent = text.switch || '';
   $('auth-switch').hidden = !text.switch;
-  const entering = mode === 'login' || mode === 'signup';
-  $('auth-email').hidden = !entering;
-  $('auth-new').hidden = mode !== 'password';
+  $('auth-forgot').hidden = mode !== 'login';
   $('auth-password-label').textContent = mode === 'password' ? 'Current password' : 'Password';
-  const { email, password, newPassword } = $('auth-form').elements;
-  email.required = entering;
-  newPassword.required = mode === 'password';
-  newPassword.minLength = mode === 'password' ? 8 : 0;
-  newPassword.value = '';
-  password.autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
-  password.minLength = mode === 'signup' ? 8 : 0;
-  password.value = '';
+  const inputs = $('auth-form').elements;
+  for (const [name, label] of Object.entries(AUTH_LABELS)) {
+    const shown = text.fields.includes(name);
+    $(label).hidden = !shown;
+    inputs[name].required = shown;
+    inputs[name].disabled = !shown; // keeps hidden fields out of validation and the request
+    if (name !== 'email') inputs[name].value = '';
+  }
+  inputs.password.autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+  inputs.password.minLength = mode === 'signup' ? 8 : 0;
+  inputs.newPassword.minLength = 8;
+  showPasswords(false);
   $('auth-form').querySelector('.form-error').textContent = '';
   if (!$('auth-dialog').open) $('auth-dialog').showModal();
+  inputs[text.fields[0]].focus();
 }
+
+function showRecoveryCode(code) {
+  $('recovery-code').textContent = code;
+  $('copy-code').textContent = 'Copy';
+  $('code-dialog').showModal();
+}
+$('copy-code').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('recovery-code').textContent);
+    $('copy-code').textContent = 'Copied';
+  } catch { getSelection().selectAllChildren($('recovery-code')); }
+});
+$('code-dialog').addEventListener('close', () => { $('recovery-code').textContent = ''; });
+$('auth-forgot').addEventListener('click', () => openAuth('recover'));
 $('signup-btn').addEventListener('click', () => openAuth('signup'));
 $('auth-switch').addEventListener('click', () => openAuth(authMode === 'login' ? 'signup' : 'login'));
 
@@ -457,9 +484,11 @@ $('auth-form').addEventListener('submit', async (e) => {
   const form = e.target;
   $('auth-submit').disabled = true;
   try {
-    const { email } = await store.api('auth', { action: authMode, ...Object.fromEntries(new FormData(form)) });
+    const { email, recoveryCode } = await store.api('auth', { action: authMode, ...Object.fromEntries(new FormData(form)) });
     $('auth-dialog').close();
     form.reset();
+    if (recoveryCode) showRecoveryCode(recoveryCode);
+    if (authMode === 'newcode') return;
     if (authMode === 'delete') signedOut();
     else if (authMode === 'password') renderAccount('Password changed.');
     else await signedIn(email);
@@ -476,7 +505,7 @@ function renderAccount(note = '') {
   if (!account.accounts) return $('account').replaceChildren(status);
   if (!account.email) return $('account').replaceChildren(status, button('Sign in', () => openAuth('login')), button('Sign up', () => openAuth('signup'), 'btn'));
   const menu = el('details', {}, el('summary', { textContent: account.email }), el('div', { className: 'menu' },
-    button('Change password', () => openAuth('password')), button('Sign out', signOut), button('Delete account', () => openAuth('delete'))));
+    button('Change password', () => openAuth('password')), button('New recovery code', () => openAuth('newcode')), button('Sign out', signOut), button('Delete account', () => openAuth('delete'))));
   menu.addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') menu.open = false; });
   $('account').replaceChildren(status, menu);
 }

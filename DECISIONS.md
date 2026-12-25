@@ -10,7 +10,8 @@
 | Translations are requested by the browser | The free limit is per IP address, so each visitor gets their own. |
 | Searched lyrics are cached only in the browser | The server stores only lyrics a user pasted. |
 | Neon rather than the installed Supabase integration | The account's existing free Supabase database is suspended; an app used now and then needs one that wakes by itself. |
+| Recovery code instead of reset emails | Works with no email service. Only a hash is stored, each code works once, and using it signs out other devices. |
 | A miss drops two levels, a hint one | Going back to zero for one slip on a long line would be discouraging. |
 | One typo forgiven per 8 characters | Whole-line answers would otherwise fail on trivial slips. Short words must be exact. |
 | Node pinned to 22 | It is the version the tests run on. |
-| No production deployment in the second session | The owner's rules require approval first. |
+| Go live only once Neon is connected | Chosen by the owner on 2026-12-25, along with merging to `main`. |

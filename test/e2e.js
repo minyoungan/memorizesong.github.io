@@ -65,6 +65,12 @@ async function auth(page, button, email, password = 'password1') {
   await page.fill('#auth-form [name=password]', password);
   await page.click('#auth-submit');
 }
+async function saveCode(page) {
+  await page.locator('#code-dialog').waitFor();
+  const code = await page.textContent('#recovery-code');
+  await page.getByRole('button', { name: "I've saved it" }).click();
+  return code;
+}
 async function answer(page, right = true) {
   const [a, z] = (await page.textContent('#quiz-prompt')).split('______');
   const line = LINES.find((l) => l.startsWith(a) && l.endsWith(z));
@@ -180,6 +186,7 @@ describe('browser', { concurrency: 4 }, () => {
     await a.fill('#auth-form [name=email]', 'e@example.com');
     await a.fill('#auth-form [name=password]', 'password1');
     await a.click('#auth-submit');
+    await saveCode(a);
     await a.getByText('e@example.com').waitFor();
     assert.equal(await a.locator('#signup-note').isVisible(), false);
 
@@ -216,10 +223,29 @@ describe('browser', { concurrency: 4 }, () => {
     assert.equal(rows.length, 0);
   });
 
+  test('forgotten password: reset with the recovery code', async (t) => {
+    const p = await device(t);
+    await auth(p, 'Sign up', 'forgot@example.com');
+    const code = await saveCode(p);
+    await p.getByText('forgot@example.com').click();
+    await p.getByRole('button', { name: 'Sign out' }).click();
+    await p.locator('#account').getByRole('button', { name: 'Sign in' }).click();
+    await p.getByRole('button', { name: 'Forgot your password?' }).click();
+    await p.fill('#auth-form [name=email]', 'forgot@example.com');
+    await p.fill('#auth-form [name=code]', code);
+    await p.fill('#auth-form [name=newPassword]', 'brand-new-pass');
+    await p.check('#auth-show');
+    assert.equal(await p.getAttribute('#auth-form [name=newPassword]', 'type'), 'text');
+    await p.click('#auth-submit');
+    assert.notEqual(await saveCode(p), code);
+    await p.getByText('forgot@example.com').waitFor();
+  });
+
   test("a second account never receives the first one's data", async (t) => {
     const p = await device(t);
     await paste(p, 'Secret of one', LINES[0]);
     await auth(p, 'Sign up', 'one@example.com');
+    await saveCode(p);
     await p.getByText('one@example.com').waitFor();
     await p.context().clearCookies(); // session lost without signing out
     await p.goto(base);
@@ -227,6 +253,7 @@ describe('browser', { concurrency: 4 }, () => {
     await paste(p, 'Never uploaded', LINES[1]);
     await p.goto(base);
     await auth(p, 'Sign up', 'two@example.com');
+    await saveCode(p);
     await p.getByText('two@example.com').waitFor();
     await p.waitForFunction(() => !document.querySelector('.library li'));
     const { rows } = await pool.query("SELECT 1 FROM songs JOIN users u ON u.id = user_id WHERE u.email = 'two@example.com'");
@@ -237,6 +264,7 @@ describe('browser', { concurrency: 4 }, () => {
     const p = await device(t);
     await paste(p, 'Clock', LINES[0]);
     await auth(p, 'Sign up', 'clock@example.com');
+    await saveCode(p);
     await p.getByText('clock@example.com').waitFor();
     await p.addInitScript(() => { const now = Date.now; Date.now = () => now() - 3_600_000; });
     await p.reload();

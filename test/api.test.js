@@ -61,6 +61,29 @@ test('changing the password signs out other devices', opts, async () => {
   assert.equal((await post('auth', { action: 'login', email, password: 'password2' })).status, 200);
 });
 
+test('a recovery code resets the password once', opts, async () => {
+  const email = 'rec@example.com';
+  const made = await post('auth', { action: 'signup', email, password: 'password1' });
+  const code = made.body.recoveryCode;
+  assert.match(code, /^([2-9A-HJ-NP-Z]{5}-){3}[2-9A-HJ-NP-Z]{5}$/);
+  const recover = (o) => post('auth', { action: 'recover', email, code, newPassword: 'password2', ...o });
+  assert.equal((await recover({ code: 'AAAAA-AAAAA-AAAAA-AAAAA' })).status, 401);
+  assert.equal((await recover({ email: 'a@example.com' })).status, 401);
+  assert.equal((await recover({ code: undefined })).status, 400);
+  assert.equal((await recover({ newPassword: 'short' })).status, 400);
+  const done = await recover({ code: ` ${code.toLowerCase().replaceAll('-', ' ')} ` });
+  assert.equal(done.status, 200);
+  assert.equal((await post('sync', {}, made.cookie)).status, 401);
+  assert.equal((await post('sync', {}, done.cookie)).status, 200);
+  assert.equal((await recover({})).status, 401);
+  assert.equal((await post('auth', { action: 'newcode', password: 'wrong' }, done.cookie)).status, 403);
+  const fresh = await post('auth', { action: 'newcode', password: 'password2' }, done.cookie);
+  assert.equal((await recover({ code: done.body.recoveryCode })).status, 401);
+  assert.equal((await recover({ code: fresh.body.recoveryCode, newPassword: 'password3' })).status, 200);
+  const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+  assert.ok(!JSON.stringify(rows).includes(code));
+});
+
 test('sync: newest change wins, users are isolated, removal clears progress', opts, async () => {
   const a = await signup('a@example.com');
   const b = await signup('b@example.com');
