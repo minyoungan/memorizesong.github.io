@@ -1,6 +1,7 @@
 import { requireUser } from '../lib/auth.js';
 import { transaction } from '../lib/db.js';
 import { handler, HttpError, json, readJson } from '../lib/http.js';
+import { rateLimit } from '../lib/ratelimit.js';
 import { validReview, validSong } from '../public/validate.js';
 
 const MAX_SONGS = 200;
@@ -16,6 +17,7 @@ function newest(items, keyOf) {
 // Applies the client's changes (last write wins) and returns the user's full state.
 export const POST = handler(async (request) => {
   const user = await requireUser(request);
+  await rateLimit('sync', user.id, 600, 900);
   const { songs = [], reviews = [] } = await readJson(request);
   if (!Array.isArray(songs) || !Array.isArray(reviews) || songs.length > MAX_SONGS || reviews.length > MAX_REVIEWS
     || !songs.every(validSong) || !reviews.every(validReview)) throw new HttpError(400, 'Invalid sync data.');
