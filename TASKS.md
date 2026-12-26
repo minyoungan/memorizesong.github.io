@@ -12,7 +12,6 @@ The owner has approved going live at that point.
 
 ## Ideas, not committed to
 - Email verification.
-- Offline app install. Opened songs can already be reviewed if the page is loaded, but the page itself needs a connection.
 
 ## Done
 See PROGRESS.md.

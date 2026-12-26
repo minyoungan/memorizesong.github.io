@@ -17,5 +17,6 @@ Ask before production deployments, spending, destructive actions or contacting a
 ## Worth knowing
 - `lib/schema.sql` runs on every deploy, so changes to it must be safe to repeat and must not break the version still running.
 - Changing `normalize` or `lineKey` in `public/core.js` would orphan everyone's saved progress.
+- A new file that the page needs must also be listed in `SHELL` in `public/sw.js`, or the app will not open offline.
 - The tests empty the database they are given.
 - When fixing a bug, check that the new test fails without the fix.

@@ -1,7 +1,7 @@
-# Final report: 2026-12-25
+# Final report: 2026-12-25, updated 2026-12-26
 
 ## Summary
-The app is built and tested, and a guest version is live at https://memorizesong.vercel.app. This session made the quiz teach whole lines, added features people need to rely on the app, and put automated tests in place. It ran for about 15 minutes of the 24 hours available and stopped when the remaining important work needed the owner.
+The app is built and tested, and a guest version is live at https://memorizesong.vercel.app. This session made the quiz teach whole lines, added features people need to rely on the app, and put automated tests in place. The first run took about 15 minutes of the 24 hours available and stopped when the remaining important work needed the owner.
 
 **The live site does not have this session's work yet**, because it goes live once the database is connected. Sign-up is built and tested but stays hidden until a database is connected.
 
@@ -12,6 +12,7 @@ The app is built and tested, and a guest version is live at https://memorizesong
 - Recovery code for forgotten passwords, and a "Show password" option
 - Prominent sign-up, plus a prompt for guests with saved songs
 - Fixes: edits lost on devices with a slow clock, sync blocked by very long titles, errors when browser storage is full
+- Added 2026-12-26: practice at any time, hiding the words while studying, offline use and phone install, automatic refresh from other devices, dark mode
 - Browser tests and GitHub Actions
 - Project documents
 
@@ -19,9 +20,9 @@ The app is built and tested, and a guest version is live at https://memorizesong
 | Check | Result |
 |---|---|
 | Unit and API tests, real Postgres | 19 of 19 pass |
-| Browser tests | 9 of 9 pass |
+| Browser tests | 12 of 12 pass |
 | GitHub Actions | Pass |
-| Accessibility (axe, 8 screens) | No violations |
+| Accessibility (axe, main screens in light and dark mode) | No violations |
 | Sync of 250 songs and 10,000 reviews | About 30 ms locally |
 | Database down | Search still works; sign-in shows an error |
 | Live site: real search, lyrics, translations | Work |
@@ -55,4 +56,4 @@ Cancel the key, connect the database, deploy and test accounts, merge to `main`,
 64d1798 Add line recall, cross-song review, editing, backup and password change
 d0f52f8 Build working app: API, accounts, synced progress and tests
 ```
-followed by the commits that add this report and account recovery.
+followed by the commits that add this report, account recovery and the 2026-12-26 work.

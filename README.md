@@ -1,10 +1,10 @@
 # Lyric Memorizer
 
-Search for a song (or paste lyrics), read it line by line with translations, and learn it by heart with spaced-repetition quizzes that grow from one missing word to the whole line. It works without an account; signing in syncs songs and progress between devices.
+Search for a song (or paste lyrics), read it line by line with translations, and learn it by heart with spaced-repetition quizzes that grow from one missing word to the whole line. It installs on a phone and works offline for songs you have opened. It works without an account; signing in syncs songs and progress between devices.
 
 ## How it fits together
 
-- `public/`: the site, plain HTML, CSS and JavaScript with no build step. `core.js` is the study logic, `store.js` is local storage, sync and backup, `validate.js` is shared with the API.
+- `public/`: the site, plain HTML, CSS and JavaScript with no build step. `core.js` is the study logic, `store.js` is local storage, sync and backup, `validate.js` is shared with the API, `sw.js` makes the app open offline.
 - `api/`: Vercel Functions: `search`, `lyrics`, `auth`, `sync`, `health`.
 - `lib/`: shared server code and `schema.sql`.
 

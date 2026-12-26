@@ -7,7 +7,7 @@ import { Readable } from 'node:stream';
 const root = new URL('../', import.meta.url);
 const { headers } = JSON.parse(await readFile(new URL('vercel.json', root), 'utf8'));
 const common = Object.fromEntries(headers[0].headers.map((h) => [h.key, h.value]));
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 export const server = createServer(async (req, res) => {
   try {

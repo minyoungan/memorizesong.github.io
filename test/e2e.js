@@ -31,7 +31,7 @@ after(async () => { await browser?.close(); server?.close(); await pool?.end(); 
 
 // A fresh "device". Page errors fail the test that caused them.
 async function device(t, options = {}) {
-  const context = await browser.newContext({ viewport: { width: 1000, height: 800 }, ...options });
+  const context = await browser.newContext({ viewport: { width: 1000, height: 800 }, serviceWorkers: 'block', ...options });
   await context.route('**/api.mymemory.translated.net/**', (r) => {
     const q = new URL(r.request().url()).searchParams;
     return r.fulfill({ json: { responseStatus: 200, responseData: { translatedText: `[${q.get('langpair')}] it&#39;s ${q.get('q').slice(0, 8)}` } }, headers: { 'access-control-allow-origin': '*' } });
@@ -121,6 +121,44 @@ describe('browser', { concurrency: 4 }, () => {
     }
   });
 
+  test('practice after catching up leaves the schedule alone', async (t) => {
+    const p = await device(t);
+    await openAuld(p);
+    await p.click('#tab-quiz');
+    for (let i = 0; i < 3; i++) { await answer(p); await p.keyboard.press('Enter'); }
+    const saved = () => p.evaluate(() => JSON.stringify(JSON.parse(localStorage['lyrics:v1']).reviews));
+    const before = await saved();
+    await p.getByRole('button', { name: 'Practice anyway' }).click();
+    for (const right of [true, false, true]) { await answer(p, right); await p.keyboard.press('Enter'); }
+    assert.equal(await p.textContent('#quiz-prompt'), 'You got 2 of 3 right.');
+    assert.equal(await saved(), before);
+    await p.getByRole('button', { name: 'Practice again' }).click();
+    assert.match(await answer(p), /Correct/);
+  });
+
+  test('hiding the words shows first letters until a line is tapped', async (t) => {
+    const p = await device(t);
+    await openAuld(p);
+    await p.check('#hide-lyrics');
+    assert.equal(await p.getByText(LINES[1]).count(), 0);
+    await p.locator('.reveal').nth(1).click();
+    assert.equal(await p.locator('.orig-line').nth(1).textContent(), LINES[1]);
+    assert.equal(await p.locator('.reveal').count(), 4);
+  });
+
+  test('opens and quizzes with no connection', async (t) => {
+    const p = await device(t, { serviceWorkers: 'allow' });
+    await openAuld(p);
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    await p.context().setOffline(true);
+    await p.reload();
+    await p.locator('.lyric-row').first().waitFor();
+    await p.click('#tab-quiz');
+    assert.match(await answer(p), /Correct/);
+    await p.context().setOffline(false);
+    await p.getByRole('button', { name: 'Sign up' }).waitFor();
+  });
+
   test('review mixes due lines from every song, and still works offline', async (t) => {
     const p = await device(t);
     await openAuld(p);
@@ -202,7 +240,12 @@ describe('browser', { concurrency: 4 }, () => {
     assert.ok(await b.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits on a phone');
     await Promise.all([b.waitForResponse('**/api/sync'), b.waitForTimeout(1600)]);
 
-    await a.reload();
+    // Returning to the tab later picks up the other device's song without a reload.
+    await a.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + 60_000;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
     await a.getByText('내 노래').waitFor();
     await a.getByText('e@example.com').click();
     await a.getByRole('button', { name: 'Change password' }).click();

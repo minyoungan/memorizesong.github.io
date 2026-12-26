@@ -14,4 +14,6 @@
 | A miss drops two levels, a hint one | Going back to zero for one slip on a long line would be discouraging. |
 | One typo forgiven per 8 characters | Whole-line answers would otherwise fail on trivial slips. Short words must be exact. |
 | Node pinned to 22 | It is the version the tests run on. |
+| Practice does not change the schedule | Repeating lines early would otherwise push their real reviews too far away. |
+| Service worker always tries the network first | Offline use must never leave people on an old version. |
 | Go live only once Neon is connected | Chosen by the owner on 2026-12-25, along with merging to `main`. |

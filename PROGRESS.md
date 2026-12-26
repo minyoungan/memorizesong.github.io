@@ -17,3 +17,8 @@
 - Checked accessibility with axe on four screens (no violations), sync speed, and behaviour with the database down.
 - Checked real translations on the live site: English to Korean lines appeared, with no errors. Also saw the service's real daily-limit reply, which matches what the app checks for.
 - Added a recovery code for forgotten passwords and a "Show password" option. The owner chose Neon and approved going live once it is connected.
+
+## 2026-12-26
+- Database still not connected, so not launched.
+- Added practice when nothing is due, hiding the words in Study, offline use and phone install, refresh when returning to the tab, and dark mode.
+- Checked the main screens with axe in light and dark mode: no violations.

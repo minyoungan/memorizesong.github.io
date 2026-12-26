@@ -15,6 +15,7 @@ function el(tag, props = {}, ...children) {
 let current = null; // { key, lines, cards, translations, abort }
 let deck = [];      // cards being quizzed: { key, text, prev, songKey, songTitle? }
 let quiz = null;    // { card, q, hinted, answered }
+let practice = null; // { queue, right, total } while practising without affecting the schedule
 let refreshTimer;
 let reviewId = 0;   // increases on every navigation, so a slow load can tell it is stale
 
@@ -218,14 +219,23 @@ function masteryLabel(line, reviews) {
 function renderStudy() {
   const reviews = store.reviews(current.key);
   $('lyrics-list').replaceChildren(...current.lines.map((l) => {
+    const line = el('div', { className: 'orig-line', textContent: l.text });
+    if ($('hide-lyrics').checked) {
+      line.replaceChildren(el('button', {
+        className: 'reveal', textContent: core.firstLetters(l.text), ariaLabel: `Reveal line starting ${core.firstLetters(l.text)}`,
+        onclick: () => { line.textContent = l.text; line.tabIndex = -1; line.focus(); },
+      }));
+    }
     const row = el('div', { className: 'lyric-row' },
-      el('div', {}, el('div', { className: 'orig-line', textContent: l.text }),
+      el('div', { className: 'line' }, line,
         el('div', { className: 'trans-line', textContent: current.translations[l.key] || '' })),
       el('div', { className: 'mastery', textContent: masteryLabel(l, reviews) }));
     row.dataset.line = l.key;
     return row;
   }));
 }
+
+$('hide-lyrics').addEventListener('change', () => renderStudy());
 
 // ---- Quiz ----
 
@@ -236,6 +246,7 @@ function setMode(mode) {
   $('study-view').hidden = isQuiz;
   $('quiz-view').hidden = !isQuiz;
   stopQuiz();
+  $('practice-btn').hidden = true;
   if (!current.lines.length) return;
   if (isQuiz) startQuiz(current.cards.map((c) => ({ ...c, songKey: current.key })));
   else renderStudy();
@@ -248,10 +259,11 @@ const reviewOf = (card) => store.reviews(card.songKey)[card.key];
 function stopQuiz() {
   clearTimeout(refreshTimer);
   deck = [];
-  quiz = null;
+  quiz = practice = null;
 }
 
 function startQuiz(cards) {
+  $('practice-btn').textContent = 'Practice anyway';
   deck = cards;
   showQuestion();
 }
@@ -267,14 +279,16 @@ const INSTRUCTIONS = { word: 'Type the missing word', phrase: 'Type the rest of 
 function showQuestion() {
   clearTimeout(refreshTimer);
   const now = Date.now();
-  const card = core.nextCard(deck, reviewOf, now);
+  const card = practice ? practice.queue.shift() : core.nextCard(deck, reviewOf, now);
   $('feedback').textContent = '';
   $('quiz-answer').hidden = $('quiz-action').hidden = $('quiz-clue').hidden = !card;
+  $('practice-btn').hidden = Boolean(card) || !deck.length;
   $('quiz-song').textContent = card?.songTitle || '';
   $('quiz-prev').textContent = card?.prev ? `♪ ${card.prev}` : '';
   renderStats();
   if (!card) {
     quiz = null;
+    if (practice) return finishPractice();
     const { nextAt } = core.stats(deck, reviewOf, now);
     $('quiz-prompt').textContent = deck.length || !current ? '🎉 All caught up!' : 'These lines are too short to quiz.';
     $('quiz-hint').textContent = nextAt ? `Next review in ${core.untilText(nextAt - now)}.` : '';
@@ -295,6 +309,19 @@ function showQuestion() {
   $('quiz-action').textContent = 'Check';
 }
 
+function finishPractice() {
+  $('quiz-prompt').textContent = `You got ${practice.right} of ${practice.total} right.`;
+  $('quiz-hint').textContent = 'Practice does not change your review schedule.';
+  $('practice-btn').textContent = 'Practice again';
+  practice = null;
+  $('practice-btn').focus();
+}
+
+$('practice-btn').addEventListener('click', () => {
+  practice = { queue: [...deck], right: 0, total: deck.length };
+  showQuestion();
+});
+
 $('quiz-clue').addEventListener('click', () => {
   quiz.hinted = true;
   $('quiz-clue').hidden = true;
@@ -311,13 +338,19 @@ $('quiz-form').addEventListener('submit', (e) => {
   if (!given.trim()) return $('quiz-answer').focus();
   const { card, q, hinted } = quiz;
   const right = core.isCorrect(given, q.answer);
-  const now = Date.now();
-  const result = core.grade(reviewOf(card)?.level || 0, !right ? 'wrong' : hinted ? 'hint' : 'correct', now);
-  store.putReview(card.songKey, card.key, result);
+  let praise = 'Correct!';
+  if (practice) {
+    if (right) practice.right++;
+  } else {
+    const now = Date.now();
+    const result = core.grade(reviewOf(card)?.level || 0, !right ? 'wrong' : hinted ? 'hint' : 'correct', now);
+    store.putReview(card.songKey, card.key, result);
+    praise += ` Next review in ${core.untilText(result.nextReview - now)}.`;
+  }
   quiz.answered = true;
   $('quiz-prompt').textContent = card.text;
   $('feedback').className = `feedback-msg ${right ? 'correct' : 'wrong'}`;
-  $('feedback').textContent = right ? `Correct! Next review in ${core.untilText(result.nextReview - now)}.` : `Not quite. The answer was "${q.answer}".`;
+  $('feedback').textContent = right ? praise : `Not quite. The answer was "${q.answer}".`;
   $('quiz-answer').readOnly = true;
   $('quiz-clue').hidden = true;
   $('quiz-action').textContent = 'Next';
@@ -338,7 +371,7 @@ async function openReview() {
   const id = ++reviewId;
   const now = Date.now();
   const songs = store.songs().filter((s) => dueKeys(s, now).length);
-  $('quiz-form').hidden = $('stats').hidden = true;
+  $('quiz-form').hidden = $('stats').hidden = $('practice-btn').hidden = true;
   $('review-status').textContent = 'Loading your lines...';
   let failed = 0;
   const cards = [];
@@ -521,7 +554,7 @@ async function signedIn(email) {
   renderAccount('Syncing...');
   $('signup-note').hidden = true;
   await store.sync().catch(() => {});
-  if (location.hash !== '#review' && !current) route();
+  if (atHome()) route();
 }
 
 function signedOut() {
@@ -552,12 +585,33 @@ store.onSyncChange((error) => {
   } else renderAccount(!error ? '' : error.local ? error.message : 'Not synced yet. Your progress is safe on this device.');
 });
 
+let connectedAt = 0;
+
+// Finds out who is signed in and pulls their latest data. Failing is fine: the app works offline.
+async function connect() {
+  connectedAt = Date.now();
+  try {
+    account = await store.api('auth');
+    if (account.email) await signedIn(account.email);
+    else {
+      store.setSignedIn(false);
+      renderAccount();
+      if (atHome()) renderHome();
+    }
+  } catch { connectedAt = 0; }
+}
+
+const atHome = () => !$('home-view').hidden;
+
+// Coming back to the tab, or back online: pick up progress made on other devices.
+function resume() {
+  if (document.hidden || !navigator.onLine) return;
+  if (atHome()) renderHome();
+  if (Date.now() - connectedAt > 30_000) connect();
+}
+document.addEventListener('visibilitychange', resume);
+addEventListener('online', () => { connectedAt = 0; resume(); });
+
 route();
-try {
-  account = await store.api('auth');
-  if (account.email) await signedIn(account.email);
-  else {
-    renderAccount();
-    if (!current) renderHome();
-  }
-} catch { /* offline or API down: guest mode still works */ }
+connect();
+navigator.serviceWorker?.register('/sw.js').catch(() => {});

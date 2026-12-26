@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lyric Memorizer</title>
   <meta name="description" content="Learn song lyrics by heart with translations and spaced-repetition quizzes.">
+  <meta name="theme-color" content="#1a66d6">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -53,7 +56,10 @@
       <p id="song-status" class="status" role="status"></p>
       <button id="retry-btn" class="btn" hidden>Try again</button>
 
-      <div id="study-view"><div id="lyrics-list"></div></div>
+      <div id="study-view">
+        <label class="recall"><input type="checkbox" id="hide-lyrics"> Hide the words, and tap a line to check it</label>
+        <div id="lyrics-list"></div>
+      </div>
     </section>
 
     <section id="quiz-view" hidden>
@@ -70,6 +76,7 @@
         <div class="feedback-msg" id="feedback" role="status"></div>
       </form>
       <div class="stats-bar" id="stats"></div>
+      <div class="home-actions"><button type="button" class="btn" id="practice-btn" hidden>Practice anyway</button></div>
     </section>
   </main>
 
